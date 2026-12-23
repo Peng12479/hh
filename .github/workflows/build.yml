@@ -1,0 +1,31 @@
+name: Build
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v4
+      - run: unzip penguin-client-0.19.0.zip -d mod
+      - name: Use a Maven Central mirror
+        run: |
+          cat > mirror.gradle <<'EOF'
+          allprojects {
+              repositories.configureEach { repo ->
+                  if (repo instanceof MavenArtifactRepository && repo.url.toString().startsWith('https://repo.maven.apache.org')) {
+                      repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2/')
+                  }
+              }
+          }
+          EOF
+      - run: cd mod && bash gradlew build --init-script ../mirror.gradle
+      - uses: actions/upload-artifact@v4
+        with:
+          name: penguin-client
+          path: mod/build/libs/*.jar
+          if-no-files-found: error
+          
